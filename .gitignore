@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.monitor/
+.DS_Store
+.coverage
+htmlcov/
+.mypy_cache/
+.vscode/
+.idea/
+*.egg-info/
+dist/
+build/
+*.pyc
+qr_code.png

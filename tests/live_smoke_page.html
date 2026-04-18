@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Monitor Live Smoke</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #f3f4f6;
+        color: #111827;
+      }
+
+      main {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 40px 32px 56px;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: 40px;
+        line-height: 1.1;
+      }
+
+      p {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.5;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-top: 28px;
+      }
+
+      .panel {
+        background: #ffffff;
+        border: 2px solid #d1d5db;
+        border-radius: 8px;
+        padding: 24px;
+      }
+
+      .wide {
+        grid-column: 1 / -1;
+      }
+
+      .label {
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #475569;
+      }
+
+      .value {
+        margin-top: 14px;
+        font-size: 26px;
+        font-weight: 700;
+      }
+
+      #green-button {
+        width: 100%;
+        min-height: 180px;
+        margin-top: 18px;
+        border: 3px solid #14532d;
+        border-radius: 8px;
+        background: #22c55e;
+        color: #052e16;
+        font-size: 40px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      #input-box {
+        width: 100%;
+        min-height: 96px;
+        margin-top: 18px;
+        padding: 20px 24px;
+        border: 3px solid #94a3b8;
+        border-radius: 8px;
+        font-size: 34px;
+        box-sizing: border-box;
+      }
+
+      .status-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 18px;
+      }
+
+      .status-card {
+        min-height: 150px;
+        padding: 18px;
+        border: 2px solid #cbd5e1;
+        border-radius: 8px;
+        background: #f8fafc;
+      }
+
+      .status-card strong {
+        display: block;
+        margin-top: 14px;
+        font-size: 26px;
+        line-height: 1.3;
+      }
+
+      #hotkey-pad {
+        margin-top: 18px;
+        padding: 20px;
+        border: 2px dashed #64748b;
+        border-radius: 8px;
+        background: #e2e8f0;
+        font-size: 24px;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Monitor Live Smoke</h1>
+      <p>Safe browser target for real click, hotkey, and typing tests.</p>
+
+      <section class="layout">
+        <div class="panel">
+          <div class="label">Click Test</div>
+          <div class="value" id="button-status">Button status: pending</div>
+          <button id="green-button" type="button">GREEN BUTTON</button>
+        </div>
+
+        <div class="panel">
+          <div class="label">Hotkey Test</div>
+          <div class="value" id="hotkey-status">Hotkey status: pending</div>
+          <div id="hotkey-pad">Press Shift+H once while this page is focused.</div>
+        </div>
+
+        <div class="panel wide">
+          <div class="label">Type Test</div>
+          <div class="value" id="input-status">Typed text: pending</div>
+          <input id="input-box" autocomplete="off" spellcheck="false" value="">
+        </div>
+
+        <div class="panel wide">
+          <div class="label">Visible State</div>
+          <div class="status-grid">
+            <div class="status-card">
+              Button
+              <strong id="button-summary">0 clicks</strong>
+            </div>
+            <div class="status-card">
+              Hotkey
+              <strong id="hotkey-summary">pending</strong>
+            </div>
+            <div class="status-card">
+              Input
+              <strong id="input-summary">pending</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const state = {
+        pageReady: false,
+        buttonClicks: 0,
+        buttonStatus: "Button status: pending",
+        hotkeyStatus: "Hotkey status: pending",
+        inputStatus: "Typed text: pending",
+        typedText: ""
+      };
+
+      async function syncState() {
+        await fetch("/api/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+      }
+
+      function render() {
+        document.getElementById("button-status").textContent = state.buttonStatus;
+        document.getElementById("hotkey-status").textContent = state.hotkeyStatus;
+        document.getElementById("input-status").textContent = state.inputStatus;
+        document.getElementById("button-summary").textContent = `${state.buttonClicks} clicks`;
+        document.getElementById("hotkey-summary").textContent = state.hotkeyStatus.replace("Hotkey status: ", "");
+        document.getElementById("input-summary").textContent = state.typedText || "pending";
+      }
+
+      function updateButton() {
+        state.buttonClicks += 1;
+        state.buttonStatus = `Button status: clicked ${state.buttonClicks} time${state.buttonClicks === 1 ? "" : "s"}`;
+        render();
+        void syncState();
+      }
+
+      function updateInput(value) {
+        state.typedText = value;
+        state.inputStatus = value ? `Typed text: ${value}` : "Typed text: pending";
+        render();
+        void syncState();
+      }
+
+      function updateHotkey() {
+        state.hotkeyStatus = "Hotkey status: detected Shift+H";
+        render();
+        void syncState();
+      }
+
+      document.getElementById("green-button").addEventListener("click", updateButton);
+      document.getElementById("input-box").addEventListener("input", (event) => {
+        updateInput(event.target.value);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.shiftKey && event.key.toLowerCase() === "h") {
+          updateHotkey();
+        }
+      });
+
+      state.pageReady = true;
+      render();
+      void syncState();
+    </script>
+  </body>
+</html>
